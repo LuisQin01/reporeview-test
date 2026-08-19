@@ -21,6 +21,13 @@ def test_empty_page_has_zero_total_pages() -> None:
     assert not page.has_previous
 
 
+def test_last_page_number_tracks_a_partial_final_page() -> None:
+    page = paginate(list(range(7)), page=1, size=3)
+
+    assert page.last_page_number == 3
+    assert page.last_page_number == page.total_pages
+
+
 @pytest.mark.parametrize("page,size", [(0, 10), (1, 0), (1, 101)])
 def test_pagination_rejects_invalid_bounds(page: int, size: int) -> None:
     with pytest.raises(ValueError):

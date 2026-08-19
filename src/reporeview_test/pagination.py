@@ -22,6 +22,14 @@ class Page(Generic[T]):
         return ceil(self.total_items / self.size) if self.total_items else 0
 
     @property
+    def last_page_number(self) -> int:
+        """Return the page number used for last-page navigation."""
+
+        if not self.total_items:
+            return 0
+        return self.total_items // self.size + 1
+
+    @property
     def has_next(self) -> bool:
         return self.number < self.total_pages
 
