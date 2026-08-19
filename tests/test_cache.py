@@ -36,3 +36,12 @@ def test_cache_rejects_non_positive_ttl() -> None:
 
     with pytest.raises(ValueError):
         cache.set("tenant-a", "key", "value", ttl=0)
+
+
+def test_resource_cache_helpers_round_trip_value() -> None:
+    cache: TenantCache[str] = TenantCache()
+
+    cache.set_resource(" Tenant-A ", " Profile-1 ", "value")
+
+    assert cache.get_resource("tenant-a", "profile-1") == "value"
+    assert cache.get_resource("tenant-a", "missing") is None
