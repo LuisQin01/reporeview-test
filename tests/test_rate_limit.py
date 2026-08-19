@@ -1,6 +1,22 @@
+from collections.abc import Callable
+
 import pytest
 
-from reporeview_test.rate_limit import BackoffPolicy, SlidingWindowRateLimiter
+from reporeview_test.rate_limit import (
+    BackoffPolicy,
+    SlidingWindowRateLimiter,
+    schedule_retry,
+)
+
+
+class RecordingTimer:
+    def __init__(self) -> None:
+        self.calls: list[tuple[float, Callable[[], None]]] = []
+
+    def call_later_ms(
+        self, delay_ms: float, callback: Callable[[], None]
+    ) -> None:
+        self.calls.append((delay_ms, callback))
 
 
 def test_backoff_is_exponential_and_capped() -> None:
@@ -30,6 +46,21 @@ def test_rate_limits_are_independent_per_key() -> None:
 
     assert limiter.allow("one", now=0)
     assert limiter.allow("two", now=0)
+
+
+def test_retry_callback_is_scheduled_with_policy_delay() -> None:
+    timer = RecordingTimer()
+    callback = lambda: None
+
+    delay = schedule_retry(
+        timer,
+        BackoffPolicy(base_delay=2, maximum_delay=10),
+        attempt=2,
+        callback=callback,
+    )
+
+    assert delay == 4
+    assert timer.calls == [(4, callback)]
 
 
 @pytest.mark.parametrize("attempt", [0, -1])
