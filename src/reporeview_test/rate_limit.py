@@ -3,8 +3,30 @@
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from math import isfinite
+from typing import Protocol
+
+
+class MillisecondTimer(Protocol):
+    def call_later_ms(
+        self, delay_ms: float, callback: Callable[[], None]
+    ) -> None: ...
+
+
+def schedule_retry(
+    timer: MillisecondTimer,
+    policy: BackoffPolicy,
+    *,
+    attempt: int,
+    callback: Callable[[], None],
+) -> float:
+    """Schedule a callback using the policy delay and return that delay."""
+
+    delay = policy.delay_for(attempt)
+    timer.call_later_ms(delay, callback)
+    return delay
 
 
 @dataclass(frozen=True, slots=True)
