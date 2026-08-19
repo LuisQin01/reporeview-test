@@ -35,3 +35,19 @@ def test_event_values_are_normalized() -> None:
     assert event.event_id == "event-1"
     assert event.tenant_id == "tenant-a"
     assert event.topic == "order.created"
+
+
+def test_webhook_batch_processes_new_tenant_event_pairs() -> None:
+    processor = WebhookProcessor()
+    handled: list[tuple[str, str]] = []
+    first = WebhookEvent("event-1", "tenant-a", "order.created")
+    duplicate = WebhookEvent("event-1", "tenant-a", "order.updated")
+    other_tenant = WebhookEvent("event-1", "tenant-b", "order.created")
+
+    count = processor.process_batch(
+        [first, duplicate, other_tenant],
+        lambda event: handled.append((event.tenant_id, event.event_id)),
+    )
+
+    assert count == 2
+    assert handled == [("tenant-a", "event-1"), ("tenant-b", "event-1")]

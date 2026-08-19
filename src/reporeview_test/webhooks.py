@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Mapping
+from typing import Callable, Iterable, Mapping
 
 
 def _normalize_topic(value: str) -> str:
@@ -64,3 +64,20 @@ class WebhookProcessor:
 
     def was_processed(self, event: WebhookEvent) -> bool:
         return (event.tenant_id, event.event_id) in self._processed
+
+    def process_batch(
+        self,
+        events: Iterable[WebhookEvent],
+        handler: Callable[[WebhookEvent], None],
+    ) -> int:
+        """Process new events from a batch and return the handled count."""
+
+        handled = 0
+        for event in events:
+            key = (event.tenant_id, event.event_id)
+            if key in self._processed:
+                continue
+            self._processed.add(key)
+            handler(event)
+            handled += 1
+        return handled
