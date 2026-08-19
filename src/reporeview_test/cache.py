@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from time import monotonic
 from typing import Callable, Generic, TypeVar
 
+from .validation import normalize_identifier
+
 
 T = TypeVar("T")
 
@@ -25,12 +27,7 @@ class TenantCache(Generic[T]):
 
     @staticmethod
     def _part(value: str, *, field_name: str) -> str:
-        if not isinstance(value, str):
-            raise TypeError(f"{field_name} must be a string")
-        normalized = value.strip().casefold()
-        if not normalized:
-            raise ValueError(f"{field_name} must not be empty")
-        return normalized
+        return normalize_identifier(value, field_name=field_name)
 
     def set(self, tenant_id: str, key: str, value: T, *, ttl: float | None = None) -> None:
         if ttl is not None and ttl <= 0:

@@ -5,18 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, TypeVar
 
+from .validation import normalize_identifier
+
 
 class TenantAccessError(PermissionError):
     """Raised when data is accessed through the wrong tenant."""
 
 
 def normalize_tenant_id(value: str) -> str:
-    if not isinstance(value, str):
-        raise TypeError("tenant id must be a string")
-    normalized = value.strip().casefold()
-    if not normalized:
-        raise ValueError("tenant id must not be empty")
-    return normalized
+    return normalize_identifier(value, field_name="tenant id")
 
 
 @dataclass(frozen=True, slots=True)

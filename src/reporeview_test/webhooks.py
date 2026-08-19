@@ -5,23 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Mapping
 
-
-def _normalize_topic(value: str) -> str:
-    if not isinstance(value, str):
-        raise TypeError("topic must be a string")
-    normalized = value.strip().casefold()
-    if not normalized:
-        raise ValueError("topic must not be empty")
-    return normalized
-
-
-def _required_text(value: str, *, field_name: str) -> str:
-    if not isinstance(value, str):
-        raise TypeError(f"{field_name} must be a string")
-    normalized = value.strip()
-    if not normalized:
-        raise ValueError(f"{field_name} must not be empty")
-    return normalized
+from .validation import normalize_identifier, require_text
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,14 +17,16 @@ class WebhookEvent:
 
     def __post_init__(self) -> None:
         object.__setattr__(
-            self, "event_id", _required_text(self.event_id, field_name="event id")
+            self, "event_id", require_text(self.event_id, field_name="event id")
         )
         object.__setattr__(
             self,
             "tenant_id",
-            _required_text(self.tenant_id, field_name="tenant id").casefold(),
+            normalize_identifier(self.tenant_id, field_name="tenant id"),
         )
-        object.__setattr__(self, "topic", _normalize_topic(self.topic))
+        object.__setattr__(
+            self, "topic", normalize_identifier(self.topic, field_name="topic")
+        )
         object.__setattr__(self, "payload", dict(self.payload))
 
 

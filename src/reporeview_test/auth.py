@@ -5,19 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable
 
+from .validation import normalize_identifier
+
 
 class AuthorizationError(PermissionError):
     """Raised when a user does not have a required permission."""
-
-
-def _normalize_name(value: str, *, field: str) -> str:
-    if not isinstance(value, str):
-        raise TypeError(f"{field} must be a string")
-    normalized = value.strip().casefold()
-    if not normalized:
-        raise ValueError(f"{field} must not be empty")
-    return normalized
-
 
 @dataclass(frozen=True, slots=True)
 class Role:
@@ -26,9 +18,11 @@ class Role:
     administrator: bool = False
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "name", _normalize_name(self.name, field="role name"))
+        object.__setattr__(
+            self, "name", normalize_identifier(self.name, field_name="role name")
+        )
         normalized_permissions = frozenset(
-            _normalize_name(permission, field="permission")
+            normalize_identifier(permission, field_name="permission")
             for permission in self.permissions
         )
         object.__setattr__(self, "permissions", normalized_permissions)
@@ -41,14 +35,21 @@ class User:
     role_names: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "user_id", _normalize_name(self.user_id, field="user id"))
         object.__setattr__(
-            self, "tenant_id", _normalize_name(self.tenant_id, field="tenant id")
+            self, "user_id", normalize_identifier(self.user_id, field_name="user id")
+        )
+        object.__setattr__(
+            self,
+            "tenant_id",
+            normalize_identifier(self.tenant_id, field_name="tenant id"),
         )
         object.__setattr__(
             self,
             "role_names",
-            tuple(_normalize_name(name, field="role name") for name in self.role_names),
+            tuple(
+                normalize_identifier(name, field_name="role name")
+                for name in self.role_names
+            ),
         )
 
 
@@ -66,14 +67,14 @@ class RoleDirectory:
         self._roles[role.name] = role
 
     def get(self, role_name: str) -> Role:
-        normalized = _normalize_name(role_name, field="role name")
+        normalized = normalize_identifier(role_name, field_name="role name")
         try:
             return self._roles[normalized]
         except KeyError as exc:
             raise KeyError(f"unknown role: {normalized}") from exc
 
     def allows(self, user: User, permission: str) -> bool:
-        normalized = _normalize_name(permission, field="permission")
+        normalized = normalize_identifier(permission, field_name="permission")
         for role_name in user.role_names:
             role = self.get(role_name)
             if role.administrator or normalized in role.permissions:
@@ -84,5 +85,5 @@ class RoleDirectory:
         if not self.allows(user, permission):
             raise AuthorizationError(
                 f"user {user.user_id} lacks permission "
-                f"{_normalize_name(permission, field='permission')}"
+                f"{normalize_identifier(permission, field_name='permission')}"
             )
