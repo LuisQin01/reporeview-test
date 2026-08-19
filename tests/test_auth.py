@@ -33,3 +33,29 @@ def test_duplicate_and_unknown_roles_are_rejected() -> None:
         directory.register(Role(" Viewer "))
     with pytest.raises(KeyError):
         directory.get("missing")
+
+
+def test_role_inherits_parent_permissions() -> None:
+    directory = RoleDirectory(
+        [
+            Role("support", frozenset({"orders:read"})),
+            Role("support-lead", parent_names=("support",)),
+        ]
+    )
+    user = User("user-1", "tenant-a", ("support-lead",))
+
+    assert directory.allows(user, "orders:read")
+    assert not directory.allows(user, "orders:write")
+
+
+def test_cyclic_role_inheritance_is_rejected() -> None:
+    directory = RoleDirectory(
+        [
+            Role("one", parent_names=("two",)),
+            Role("two", parent_names=("one",)),
+        ]
+    )
+    user = User("user-1", "tenant-a", ("one",))
+
+    with pytest.raises(ValueError, match="cyclic role inheritance"):
+        directory.allows(user, "orders:read")

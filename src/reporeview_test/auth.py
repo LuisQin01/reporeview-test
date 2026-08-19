@@ -24,6 +24,7 @@ class Role:
     name: str
     permissions: frozenset[str] = frozenset()
     administrator: bool = False
+    parent_names: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", _normalize_name(self.name, field="role name"))
@@ -32,6 +33,14 @@ class Role:
             for permission in self.permissions
         )
         object.__setattr__(self, "permissions", normalized_permissions)
+        object.__setattr__(
+            self,
+            "parent_names",
+            tuple(
+                _normalize_name(parent, field="parent role")
+                for parent in self.parent_names
+            ),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,10 +84,28 @@ class RoleDirectory:
     def allows(self, user: User, permission: str) -> bool:
         normalized = _normalize_name(permission, field="permission")
         for role_name in user.role_names:
-            role = self.get(role_name)
-            if role.administrator or normalized in role.permissions:
+            permissions, administrator = self._resolve(role_name, ())
+            if administrator or normalized in permissions:
                 return True
         return False
+
+    def _resolve(
+        self, role_name: str, ancestry: tuple[str, ...]
+    ) -> tuple[frozenset[str], bool]:
+        role = self.get(role_name)
+        if role.name in ancestry:
+            chain = " -> ".join((*ancestry, role.name))
+            raise ValueError(f"cyclic role inheritance: {chain}")
+
+        permissions = set(role.permissions)
+        administrator = role.administrator
+        for parent_name in role.parent_names:
+            parent_permissions, parent_administrator = self._resolve(
+                parent_name, (*ancestry, role.name)
+            )
+            permissions.update(parent_permissions)
+            administrator = administrator or parent_administrator
+        return frozenset(permissions), administrator
 
     def require(self, user: User, permission: str) -> None:
         if not self.allows(user, permission):
