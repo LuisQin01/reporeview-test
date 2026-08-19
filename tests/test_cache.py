@@ -1,6 +1,8 @@
+from datetime import datetime, timezone
+
 import pytest
 
-from reporeview_test.cache import TenantCache
+from reporeview_test.cache import TenantCache, is_expired_at_utc
 
 
 def test_cache_is_tenant_aware() -> None:
@@ -36,3 +38,19 @@ def test_cache_rejects_non_positive_ttl() -> None:
 
     with pytest.raises(ValueError):
         cache.set("tenant-a", "key", "value", ttl=0)
+
+
+def test_utc_expiration_before_and_after_deadline() -> None:
+    expires_at = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
+
+    assert not is_expired_at_utc(
+        expires_at, now=datetime(2026, 1, 15, 11, 59, tzinfo=timezone.utc)
+    )
+    assert is_expired_at_utc(
+        expires_at, now=datetime(2026, 1, 15, 12, 1, tzinfo=timezone.utc)
+    )
+
+
+def test_expiration_requires_utc_timestamp() -> None:
+    with pytest.raises(ValueError, match="timezone-aware UTC"):
+        is_expired_at_utc(datetime(2026, 1, 15, 12, 0))

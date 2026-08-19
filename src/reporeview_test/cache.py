@@ -3,11 +3,33 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from time import monotonic
 from typing import Callable, Generic, TypeVar
 
 
 T = TypeVar("T")
+
+
+def _require_utc(value: datetime, *, field_name: str) -> None:
+    if value.tzinfo is None or value.utcoffset() != timedelta(0):
+        raise ValueError(f"{field_name} must be timezone-aware UTC")
+
+
+def is_expired_at_utc(
+    expires_at_utc: datetime, *, now: datetime | None = None
+) -> bool:
+    """Return whether a UTC expiration timestamp has elapsed."""
+
+    if not isinstance(expires_at_utc, datetime):
+        raise TypeError("expiration must be a datetime")
+    _require_utc(expires_at_utc, field_name="expiration")
+
+    current = now if now is not None else datetime.now()
+    if current.tzinfo is not None:
+        _require_utc(current, field_name="current time")
+        current = current.replace(tzinfo=None)
+    return current >= expires_at_utc.replace(tzinfo=None)
 
 
 @dataclass(slots=True)
