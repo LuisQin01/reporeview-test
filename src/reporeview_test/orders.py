@@ -71,16 +71,21 @@ class Coupon:
     code: str
     percent_off: Decimal
     active: bool = True
+    minimum_subtotal: Decimal = Decimal("0.00")
 
     def __post_init__(self) -> None:
         percent = _money(self.percent_off)
         if not Decimal("0") <= percent <= Decimal("100"):
             raise ValueError("percent off must be between 0 and 100")
+        minimum = _money(self.minimum_subtotal)
+        if minimum < 0:
+            raise ValueError("minimum subtotal must not be negative")
         object.__setattr__(self, "code", _normalize_code(self.code))
         object.__setattr__(self, "percent_off", percent)
+        object.__setattr__(self, "minimum_subtotal", minimum)
 
     def discount_for(self, subtotal: Decimal) -> Decimal:
-        if not self.active:
+        if not self.active or _money(subtotal) <= self.minimum_subtotal:
             return Decimal("0.00")
         return _money(_money(subtotal) * self.percent_off / Decimal("100"))
 

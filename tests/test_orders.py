@@ -27,6 +27,23 @@ def test_inactive_coupon_does_not_discount() -> None:
     assert order.total == Decimal("10.00")
 
 
+@pytest.mark.parametrize(
+    "subtotal,expected_discount",
+    [
+        (Decimal("49.99"), Decimal("0.00")),
+        (Decimal("50.01"), Decimal("5.00")),
+    ],
+)
+def test_coupon_can_require_a_minimum_subtotal(
+    subtotal: Decimal, expected_discount: Decimal
+) -> None:
+    coupon = Coupon(
+        "save10", Decimal("10"), minimum_subtotal=Decimal("50.00")
+    )
+
+    assert coupon.discount_for(subtotal) == expected_discount
+
+
 def test_order_state_transitions_are_enforced() -> None:
     order = Order(
         "order-1", "tenant-a", [OrderLine("sku-1", Decimal("10.00"))]
