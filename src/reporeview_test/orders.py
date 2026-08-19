@@ -92,6 +92,7 @@ class Order:
     lines: list[OrderLine] = field(default_factory=list)
     status: OrderStatus = OrderStatus.DRAFT
     coupon: Coupon | None = None
+    customer_id: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.order_id, str) or not self.order_id.strip():
@@ -101,6 +102,10 @@ class Order:
         self.order_id = self.order_id.strip()
         self.tenant_id = self.tenant_id.strip().casefold()
         self.lines = list(self.lines)
+        if self.customer_id is not None:
+            if not isinstance(self.customer_id, str) or not self.customer_id.strip():
+                raise ValueError("customer id must not be empty")
+            self.customer_id = self.customer_id.strip()
 
     @property
     def subtotal(self) -> Decimal:
