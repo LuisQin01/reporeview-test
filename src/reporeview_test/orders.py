@@ -3,28 +3,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from enum import StrEnum
 
-
-CENT = Decimal("0.01")
-
-
-def _money(value: Decimal) -> Decimal:
-    if not isinstance(value, Decimal):
-        raise TypeError("money values must use Decimal")
-    if not value.is_finite():
-        raise ValueError("money values must be finite")
-    return value.quantize(CENT, rounding=ROUND_HALF_UP)
-
-
-def _normalize_code(value: str) -> str:
-    if not isinstance(value, str):
-        raise TypeError("coupon code must be a string")
-    normalized = value.strip().upper()
-    if not normalized:
-        raise ValueError("coupon code must not be empty")
-    return normalized
+from .order_validation import (
+    normalize_coupon_code,
+    normalize_money,
+    normalize_non_negative_money,
+    normalize_percentage,
+    normalize_required_text,
+    validate_positive_quantity,
+)
 
 
 class OrderStatus(StrEnum):
@@ -49,21 +38,15 @@ class OrderLine:
     quantity: int = 1
 
     def __post_init__(self) -> None:
-        if not isinstance(self.sku, str) or not self.sku.strip():
-            raise ValueError("sku must not be empty")
-        if not isinstance(self.quantity, int) or isinstance(self.quantity, bool):
-            raise TypeError("quantity must be an integer")
-        if self.quantity <= 0:
-            raise ValueError("quantity must be positive")
-        price = _money(self.unit_price)
-        if price < 0:
-            raise ValueError("unit price must not be negative")
-        object.__setattr__(self, "sku", self.sku.strip())
+        sku = normalize_required_text(self.sku, "sku")
+        validate_positive_quantity(self.quantity)
+        price = normalize_non_negative_money(self.unit_price, "unit price")
+        object.__setattr__(self, "sku", sku)
         object.__setattr__(self, "unit_price", price)
 
     @property
     def subtotal(self) -> Decimal:
-        return _money(self.unit_price * self.quantity)
+        return normalize_money(self.unit_price * self.quantity)
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,16 +56,16 @@ class Coupon:
     active: bool = True
 
     def __post_init__(self) -> None:
-        percent = _money(self.percent_off)
-        if not Decimal("0") <= percent <= Decimal("100"):
-            raise ValueError("percent off must be between 0 and 100")
-        object.__setattr__(self, "code", _normalize_code(self.code))
+        percent = normalize_percentage(self.percent_off)
+        object.__setattr__(self, "code", normalize_coupon_code(self.code))
         object.__setattr__(self, "percent_off", percent)
 
     def discount_for(self, subtotal: Decimal) -> Decimal:
         if not self.active:
             return Decimal("0.00")
-        return _money(_money(subtotal) * self.percent_off / Decimal("100"))
+        return normalize_money(
+            normalize_money(subtotal) * self.percent_off / Decimal("100")
+        )
 
 
 @dataclass(slots=True)
@@ -94,17 +77,17 @@ class Order:
     coupon: Coupon | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.order_id, str) or not self.order_id.strip():
-            raise ValueError("order id must not be empty")
-        if not isinstance(self.tenant_id, str) or not self.tenant_id.strip():
-            raise ValueError("tenant id must not be empty")
-        self.order_id = self.order_id.strip()
-        self.tenant_id = self.tenant_id.strip().casefold()
+        self.order_id = normalize_required_text(self.order_id, "order id")
+        self.tenant_id = normalize_required_text(
+            self.tenant_id, "tenant id", casefold=True
+        )
         self.lines = list(self.lines)
 
     @property
     def subtotal(self) -> Decimal:
-        return _money(sum((line.subtotal for line in self.lines), Decimal("0")))
+        return normalize_money(
+            sum((line.subtotal for line in self.lines), Decimal("0"))
+        )
 
     @property
     def discount(self) -> Decimal:
@@ -114,7 +97,7 @@ class Order:
 
     @property
     def total(self) -> Decimal:
-        return _money(max(Decimal("0"), self.subtotal - self.discount))
+        return normalize_money(max(Decimal("0"), self.subtotal - self.discount))
 
     def apply_coupon(self, coupon: Coupon) -> None:
         if self.status is not OrderStatus.DRAFT:
