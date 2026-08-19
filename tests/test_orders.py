@@ -39,6 +39,18 @@ def test_order_state_transitions_are_enforced() -> None:
         order.transition_to(OrderStatus.CANCELLED)
 
 
+def test_paid_order_can_be_marked_as_shipped() -> None:
+    order = Order(
+        "order-1", "tenant-a", [OrderLine("sku-1", Decimal("10.00"))]
+    )
+
+    order.transition_to(OrderStatus.CONFIRMED)
+    order.transition_to(OrderStatus.PAID)
+    order.transition_to(OrderStatus.SHIPPED)
+
+    assert order.status is OrderStatus.SHIPPED
+
+
 def test_empty_order_cannot_be_confirmed() -> None:
     order = Order("order-1", "tenant-a")
 
