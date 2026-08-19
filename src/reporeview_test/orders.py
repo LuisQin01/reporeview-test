@@ -92,12 +92,17 @@ class Order:
     lines: list[OrderLine] = field(default_factory=list)
     status: OrderStatus = OrderStatus.DRAFT
     coupon: Coupon | None = None
+    version: int = 0
 
     def __post_init__(self) -> None:
         if not isinstance(self.order_id, str) or not self.order_id.strip():
             raise ValueError("order id must not be empty")
         if not isinstance(self.tenant_id, str) or not self.tenant_id.strip():
             raise ValueError("tenant id must not be empty")
+        if not isinstance(self.version, int) or isinstance(self.version, bool):
+            raise TypeError("version must be an integer")
+        if self.version < 0:
+            raise ValueError("version must not be negative")
         self.order_id = self.order_id.strip()
         self.tenant_id = self.tenant_id.strip().casefold()
         self.lines = list(self.lines)
@@ -120,6 +125,20 @@ class Order:
         if self.status is not OrderStatus.DRAFT:
             raise ValueError("coupons can only be changed on draft orders")
         self.coupon = coupon
+
+    def replace_lines(
+        self, lines: list[OrderLine], *, expected_version: int
+    ) -> None:
+        """Replace draft order lines and advance the order version."""
+
+        if not isinstance(expected_version, int) or isinstance(expected_version, bool):
+            raise TypeError("expected version must be an integer")
+        if expected_version < 0:
+            raise ValueError("expected version must not be negative")
+        if self.status is not OrderStatus.DRAFT:
+            raise ValueError("only draft orders can be updated")
+        self.lines = list(lines)
+        self.version += 1
 
     def transition_to(self, target: OrderStatus) -> None:
         if target not in _TRANSITIONS[self.status]:

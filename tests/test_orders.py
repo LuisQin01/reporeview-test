@@ -46,6 +46,26 @@ def test_empty_order_cannot_be_confirmed() -> None:
         order.transition_to(OrderStatus.CONFIRMED)
 
 
+def test_order_line_update_advances_version() -> None:
+    order = Order(
+        "order-1", "tenant-a", [OrderLine("old", Decimal("10.00"))]
+    )
+
+    order.replace_lines(
+        [OrderLine("new", Decimal("12.00"))], expected_version=0
+    )
+
+    assert [line.sku for line in order.lines] == ["new"]
+    assert order.version == 1
+
+
+def test_order_update_rejects_invalid_version() -> None:
+    order = Order("order-1", "tenant-a")
+
+    with pytest.raises(ValueError):
+        order.replace_lines([], expected_version=-1)
+
+
 @pytest.mark.parametrize("percent", [Decimal("-1"), Decimal("100.01")])
 def test_coupon_percentage_is_bounded(percent: Decimal) -> None:
     with pytest.raises(ValueError):
