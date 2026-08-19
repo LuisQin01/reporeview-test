@@ -22,6 +22,7 @@ class TenantCache(Generic[T]):
     def __init__(self, *, clock: Callable[[], float] = monotonic) -> None:
         self._clock = clock
         self._entries: dict[tuple[str, str], _Entry[T]] = {}
+        self._resources: dict[str, T] = {}
 
     @staticmethod
     def _part(value: str, *, field_name: str) -> str:
@@ -61,3 +62,22 @@ class TenantCache(Generic[T]):
             self._part(key, field_name="cache key"),
         )
         return self._entries.pop(cache_key, None) is not None
+
+    def set_resource(self, tenant_id: str, resource_id: str, value: T) -> None:
+        """Cache a value using a domain resource identifier."""
+
+        self._part(tenant_id, field_name="tenant id")
+        resource_key = self._part(resource_id, field_name="resource id")
+        self._resources[resource_key] = value
+
+    def get_resource(
+        self,
+        tenant_id: str,
+        resource_id: str,
+        default: T | None = None,
+    ) -> T | None:
+        """Return a cached domain resource value."""
+
+        self._part(tenant_id, field_name="tenant id")
+        resource_key = self._part(resource_id, field_name="resource id")
+        return self._resources.get(resource_key, default)
