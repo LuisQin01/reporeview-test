@@ -33,6 +33,18 @@ class InMemoryObjectRepository:
     def list_for_tenant(self, context: TenantContext) -> list[StoredObject]:
         return objects_for_tenant(context, self._items.values())
 
+    def get_for_tenant(
+        self, context: TenantContext, object_id: str
+    ) -> StoredObject | None:
+        """Return an object by identifier within a tenant query."""
+
+        if not isinstance(object_id, str):
+            raise TypeError("object id must be a string")
+        normalized = object_id.strip()
+        if not normalized:
+            raise ValueError("object id must not be empty")
+        return self._items.get(normalized)
+
     def remove_for_tenant(self, context: TenantContext, object_id: str) -> bool:
         item = self._items.get(object_id)
         if item is None or item.tenant_id != context.tenant_id:

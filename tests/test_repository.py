@@ -30,6 +30,19 @@ def test_repository_rejects_duplicate_object_ids() -> None:
         repository.add(StoredObject("one", "tenant-a"))
 
 
+def test_repository_gets_object_by_id_for_tenant() -> None:
+    repository = InMemoryObjectRepository(
+        [StoredObject("one", "tenant-a", {"name": "A"})]
+    )
+    context = TenantContext("tenant-a")
+
+    item = repository.get_for_tenant(context, " one ")
+
+    assert item is not None
+    assert item.data == {"name": "A"}
+    assert repository.get_for_tenant(context, "missing") is None
+
+
 def test_sql_statement_uses_bound_parameters() -> None:
     statement = build_tenant_select(
         " Tenant-A ", status=" Ready ", limit=25, offset=50
